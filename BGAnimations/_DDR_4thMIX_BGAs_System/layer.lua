@@ -150,6 +150,7 @@ local effect_offset = p.effectoffset or 0
 local spin_length = p.spinlength
 local effect_half = has_property("effecthalf")
 local effect_pingpong = has_property("effectpingpong")
+local kaleidoscope1_reverse = false
 
 -- activate effects
 local wagpulse_effect = false
@@ -164,6 +165,7 @@ local bgwarp_effect = false
 local bgdistort_effect = false
 local bgdoor_effect = false
 local kaleidoscope2_effect = false
+local kaleidoscope1_effect = false
 
 if
 effect == "wagx" or
@@ -277,6 +279,15 @@ elseif effect == "kaleidoscope2" then
     kaleidoscope2_effect = true
     bg_mode = true
     num_sprites = 90
+
+elseif
+effect == "kaleidoscope1" or
+effect == "kaleidoscope1reverse"
+then
+    if effect == "kaleidoscope1reverse" then kaleidoscope1_reverse = true end
+    kaleidoscope1_effect = true
+    bg_mode = true
+    num_sprites = 1
 end
 
 -- config mesh for static effects
@@ -2033,6 +2044,320 @@ if kaleidoscope2_effect then
     }
 end
 
+-- kaleidoscope ddr (PASO 3 de default.lua: anillo 1 -- 16 triangulos,
+-- anillo 2 -- 16 quads, anillo 3 -- 16 quads; calibrado 1:1 con el
+-- NO$PSX de DDR 5th Mix. Geometria, segmentos, radios, velocidades,
+-- orbita, rotacion y reflejo espejo IDENTICOS al default.lua de origen
+-- -- no se altera ni recalcula ningun parametro.)
+local kaleidoscope1_amv
+
+if kaleidoscope1_effect then
+    -------------------------------------------------------------
+    -- CONTROLES CALIBRADOS (idénticos a default.lua -- NO TOCAR)
+    -------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    --[[
+    local TRI_RADIUS         = 0.15   -- Altura del anillo central (triangulos)
+    local MESH_ZOOM          = 1.75   -- Escala de lectura
+    local MESH_PAN_U         = -01.55
+    local MESH_PAN_V         = 1.65
+
+    local SAMPLE_ROT_DEG     = -20    -- Giro de orientacion de la muestra
+    local ORBIT_RADIUS       = 0.10   -- Radio del recorrido circular
+    local ORBIT_ANGLE_DEG    = -10    -- Velocidad del recorrido circular
+    local WHEEL_ROTATION_DEG = -40.5  -- Velocidad de rotacion de la rueda
+
+    local RING2_RADIUS       = 0.45   -- Radio exterior del segundo anillo
+    local RING2_MIRROR_OUT   = 0.00   -- Punto UV del borde exterior del anillo 2
+
+    local RING3_RADIUS       = 1.35   -- Radio exterior del tercer anillo
+    local RING3_MIRROR_OUT   = 0.15   -- Punto UV al que llega el borde exterior
+
+    local NUM_SEGMENTS = 16
+    local MAX_RADIUS = math.sqrt((SCREEN_WIDTH / 2)^2 + (SCREEN_HEIGHT / 2)^2) * 1.15
+    ]]
+
+    local kaleidoscope2_adjust = 1
+    if kaleidoscope1_reverse then kaleidoscope2_adjust = -1 end
+    
+    local TRI_RADIUS         = 0.15   -- Altura del anillo central (triangulos)
+    local MESH_ZOOM          = 1.75   -- Escala de lectura
+    local MESH_PAN_U         = -01.55
+    local MESH_PAN_V         = 1.65
+
+    local SAMPLE_ROT_DEG     = -22.5 * kaleidoscope2_adjust    -- Giro de orientacion de la muestra
+    local ORBIT_RADIUS       = 0   -- Radio del recorrido circular
+    local ORBIT_ANGLE_DEG    = -11.25 * kaleidoscope2_adjust    -- Velocidad del recorrido circular
+    local WHEEL_ROTATION_DEG = -45 * kaleidoscope2_adjust  -- Velocidad de rotacion de la rueda
+
+    local RING2_RADIUS       = 0.45   -- Radio exterior del segundo anillo
+    local RING2_MIRROR_OUT   = 0.00   -- Punto UV del borde exterior del anillo 2
+
+    local RING3_RADIUS       = 1.35   -- Radio exterior del tercer anillo
+    local RING3_MIRROR_OUT   = 0.15   -- Punto UV al que llega el borde exterior
+
+    local NUM_SEGMENTS = 16
+    local MAX_RADIUS = math.sqrt((SCREEN_WIDTH / 2)^2 + (SCREEN_HEIGHT / 2)^2) * 1.15
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    -------------------------------------------------------------
+    -- FLYWEIGHT / MEMORIA ESTÁTICA
+    -------------------------------------------------------------
+    -- 1 triangulo (anillo 1) + 2 triangulos (anillo 2) + 2 triangulos
+    -- (anillo 3) = 5 triangulos por sector (240 vertices con 16 segmentos)
+    local vertices = {}
+    for vi = 1, NUM_SEGMENTS * 5 * 3 do
+        vertices[vi] = { {0, 0, 0}, {1, 1, 1, 1}, {0, 0} }
+    end
+
+    local function mirror_uv(val)
+        local m = val % 2.0
+        if m < 0 then m = m + 2.0 end
+        if m > 1.0 then m = 2.0 - m end
+        return m
+    end
+
+    -- DDR 5th Mix: adjust_u/adjust_v (igual que en bgdistort/kaleidoscope2)
+    -- reescalan la UV ya reflejada (0..1) a la porcion real que ocupa la
+    -- pantalla dentro de la textura de render (song_bg_tex/colorama_fix_tex/
+    -- invert_fix_tex), para que el efecto cubra bien en cualquier
+    -- relacion de aspecto sin necesitar el zoomx/x de 4:3 forzado.
+    local function calc_uv(lx, ly, beat, adjust_u, adjust_v)
+        local orbit_rad = math.rad(ORBIT_ANGLE_DEG * beat)
+        local pan_u = MESH_PAN_U + ORBIT_RADIUS * math.cos(orbit_rad)
+        local pan_v = MESH_PAN_V + ORBIT_RADIUS * math.sin(orbit_rad)
+
+        local rot = math.rad(SAMPLE_ROT_DEG * beat)
+        local cos_a, sin_a = math.cos(rot), math.sin(rot)
+
+        local sx = lx * MESH_ZOOM
+        local sy = ly * MESH_ZOOM
+        local raw_u = pan_u + (sx * cos_a - sy * sin_a)
+        local raw_v = pan_v + (sx * sin_a + sy * cos_a)
+
+        return mirror_uv(raw_u) * adjust_u, mirror_uv(raw_v) * adjust_v
+    end
+
+    local function build_static_mesh(beat, adjust_u, adjust_v)
+        local angle_step = (math.pi * 2) / NUM_SEGMENTS
+        local half_angle_tan = math.tan(angle_step * 0.5)
+        local cx, cy = SCREEN_CENTER_X, SCREEN_CENTER_Y
+        local wheel_rot = math.rad(WHEEL_ROTATION_DEG * beat)
+
+        local r1_px = TRI_RADIUS * MAX_RADIUS
+        local r2_px = RING2_RADIUS * MAX_RADIUS
+        local r3_px = RING3_RADIUS * MAX_RADIUS
+        local spread = TRI_RADIUS * half_angle_tan
+
+        -- Coordenadas UV del Anillo 1
+        local u0, v0 = calc_uv(0, 0, beat, adjust_u, adjust_v)
+        local uL, vL = calc_uv(TRI_RADIUS, -spread, beat, adjust_u, adjust_v)
+        local uR, vR = calc_uv(TRI_RADIUS,  spread, beat, adjust_u, adjust_v)
+
+        -- Coordenadas UV del borde exterior del Anillo 2
+        local spread2 = RING2_MIRROR_OUT * half_angle_tan
+        local u2L, v2L = calc_uv(RING2_MIRROR_OUT, -spread2, beat, adjust_u, adjust_v)
+        local u2R, v2R = calc_uv(RING2_MIRROR_OUT,  spread2, beat, adjust_u, adjust_v)
+
+        -- Coordenadas UV del borde exterior del Anillo 3
+        local spread3 = RING3_MIRROR_OUT * half_angle_tan
+        local u3L, v3L = calc_uv(RING3_MIRROR_OUT, -spread3, beat, adjust_u, adjust_v)
+        local u3R, v3R = calc_uv(RING3_MIRROR_OUT,  spread3, beat, adjust_u, adjust_v)
+
+        local v_idx = 1
+        local idx_pos, idx_col, idx_uv = 1, 2, 3
+        local idx_x, idx_y, idx_a = 1, 2, 4
+
+        local function set_vert(px, py, tu, tv)
+            local v = vertices[v_idx]
+            local pos, col, uv = v[idx_pos], v[idx_col], v[idx_uv]
+            pos[idx_x], pos[idx_y] = px, py
+            col[idx_a] = 1.0
+            uv[idx_x], uv[idx_y] = tu, tv
+            v_idx = v_idx + 1
+        end
+
+        for s = 0, NUM_SEGMENTS - 1 do
+            local a1 = s * angle_step + wheel_rot
+            local a2 = (s + 1) * angle_step + wheel_rot
+            local cos1, sin1 = math.cos(a1), math.sin(a1)
+            local cos2, sin2 = math.cos(a2), math.sin(a2)
+
+            -- Puntos en pantalla del Anillo 1
+            local x1, y1 = cx + cos1 * r1_px, cy + sin1 * r1_px
+            local x2, y2 = cx + cos2 * r1_px, cy + sin2 * r1_px
+
+            -- Puntos en pantalla del Anillo 2
+            local x3, y3 = cx + cos1 * r2_px, cy + sin1 * r2_px
+            local x4, y4 = cx + cos2 * r2_px, cy + sin2 * r2_px
+
+            -- Puntos en pantalla del Anillo 3
+            local x5, y5 = cx + cos1 * r3_px, cy + sin1 * r3_px
+            local x6, y6 = cx + cos2 * r3_px, cy + sin2 * r3_px
+
+            local uL1, vL1, uR1, vR1 = uL, vL, uR, vR
+            local uL2, vL2, uR2, vR2 = u2L, v2L, u2R, v2R
+            local uL3, vL3, uR3, vR3 = u3L, v3L, u3R, v3R
+
+            if s % 2 == 1 then
+                uL1, vL1, uR1, vR1 = uR, vR, uL, vL
+                uL2, vL2, uR2, vR2 = u2R, v2R, u2L, v2L
+                uL3, vL3, uR3, vR3 = u3R, v3R, u3L, v3L
+            end
+
+            -- 1. Triangulo del Anillo 1 (Centro -> r1)
+            set_vert(cx, cy, u0, v0)
+            set_vert(x1, y1, uL1, vL1)
+            set_vert(x2, y2, uR1, vR1)
+
+            -- 2. Cuadrilatero del Anillo 2 (r1 -> r2)
+            set_vert(x1, y1, uL1, vL1)
+            set_vert(x3, y3, uL2, vL2)
+            set_vert(x4, y4, uR2, vR2)
+
+            set_vert(x1, y1, uL1, vL1)
+            set_vert(x4, y4, uR2, vR2)
+            set_vert(x2, y2, uR1, vR1)
+
+            -- 3. Cuadrilatero del Anillo 3 (r2 -> r3)
+            set_vert(x3, y3, uL2, vL2)
+            set_vert(x5, y5, uL3, vL3)
+            set_vert(x6, y6, uR3, vR3)
+
+            set_vert(x3, y3, uL2, vL2)
+            set_vert(x6, y6, uR3, vR3)
+            set_vert(x4, y4, uR2, vR2)
+        end
+    end
+
+    -- ActorMultiVertex para kaleidoscope1 (malla completa, 1 sola instancia)
+    kaleidoscope1_amv = Def.ActorMultiVertex{
+        Texture = first_texture.img,
+
+        InitCommand = function(self)
+            self:SetDrawState{Mode = "DrawMode_Triangles"}
+        end,
+
+        OnCommand = function(self)
+            if load_song_bg and song_bg_tex then
+                self:SetTexture(song_bg_tex:GetTexture())
+                self:SetTextureFiltering(true)
+            elseif colorama_fix and colorama_fix_tex then
+                self:SetTexture(colorama_fix_tex:GetTexture())
+                self:SetTextureFiltering(set_texture_filtering or false)
+            end
+
+            local tex = self:GetTexture()
+            if tex then
+                local adjust_u = (load_song_bg or colorama_fix) and (SCREEN_WIDTH / tex:GetTextureWidth()) or 1
+                local adjust_v = (load_song_bg or colorama_fix) and (SCREEN_HEIGHT / tex:GetTextureHeight()) or 1
+
+                build_static_mesh(0, adjust_u, adjust_v)
+                self:SetVertices(vertices)
+            end
+
+            -- Blend mode y colores
+            self:blend(blend_mode)
+            if first_texture.rgb then
+                local rgb = first_texture.rgb
+                self:diffuse(rgb[1], rgb[2], rgb[3], alpha)
+            else
+                self:diffuse(1,1,1,alpha)
+            end
+
+            if first_texture.glow then
+                local glow = first_texture.glow
+                self:glow(glow[1], glow[2], glow[3], glow[4])
+            end
+        end,
+
+        BeatMessageCommand = function(self, params)
+            local tex = self:GetTexture()
+            if tex then
+                local adjust_u = (load_song_bg or colorama_fix) and (SCREEN_WIDTH / tex:GetTextureWidth()) or 1
+                local adjust_v = (load_song_bg or colorama_fix) and (SCREEN_HEIGHT / tex:GetTextureHeight()) or 1
+
+                -- respeta effectlength / effectoffset / effectstep del sistema
+                local beat = params.beat
+
+                if effect_step then
+                    beat = (math.floor((beat + effect_offset) / effect_step) / effect_length * effect_step)
+                else
+                    beat = (beat + effect_offset) / effect_length
+                end
+
+                build_static_mesh(beat, adjust_u, adjust_v)
+                self:SetVertices(vertices)
+            end
+        end
+    }
+end
+
 -- layer
 local layer = Def.ActorFrame{
     song_bg_aft,
@@ -2819,7 +3144,8 @@ local function shared_sprite_update(self)
             not tilespin_effect and
             not bgwarp_effect and
             not bgdistort_effect and
-            not kaleidoscope2_effect
+            not kaleidoscope2_effect and
+            not kaleidoscope1_effect
             then
                 SCREENMAN:SystemMessage("Effect \""..effect.."\" doesn't exist")
             end
@@ -2899,6 +3225,8 @@ for i = 0, num_sprites - 1 do
         inner_obj = bgdistort_amv
     elseif kaleidoscope2_effect then
         inner_obj = kaleidoscope2_amv
+    elseif kaleidoscope1_effect then
+        inner_obj = kaleidoscope1_amv
     elseif black_bg then
         inner_obj = Def.Quad{
             OnCommand = function(self)
