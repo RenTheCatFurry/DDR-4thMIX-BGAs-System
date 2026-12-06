@@ -52,6 +52,7 @@ local layer4 = {
     textures = {
         {
             img = "feve/hd7_feve 1x4 (stretch).png",
+            rgb = {1,0.5,0.5},
             delay = 1/15,
             properties = {
                 "framesreverse"
