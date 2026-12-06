@@ -1,7 +1,7 @@
 local layer1 = {
     textures = {
         {
-            img = "ligh/jba_light f00 c01 8x8.png",
+            img = "ligh/jba_ligh f00 c01 8x8.png",
             properties = {
                 "colorama"
             }
