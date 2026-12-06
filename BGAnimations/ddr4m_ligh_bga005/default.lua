@@ -1,16 +1,16 @@
 local layer1 = {
     textures = {
         {
-            img = "ligh/jba_light f00 c10 8x8.png"
+            img = "ligh/jba_ligh f00 c10 8x8.png"
         },
         {
-            img = "ligh/jba_light f01 c10 8x8.png"
+            img = "ligh/jba_ligh f01 c10 8x8.png"
         },
         {
-            img = "ligh/jba_light f02 c10 8x8.png"
+            img = "ligh/jba_ligh f02 c10 8x8.png"
         },
         {
-            img = "ligh/jba_light f03 c10 8x8.png"
+            img = "ligh/jba_ligh f03 c10 8x8.png"
         }
     },
     effect = "kaleidoscope2",
