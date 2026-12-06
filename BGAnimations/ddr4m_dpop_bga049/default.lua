@@ -23,7 +23,7 @@ local layer2 = {
     },
     effect = "snailin",
     effectlength = 4,
-    effectoffset = 0.5
+    effectoffset = 4
 }
 
 return Def.ActorFrame{
