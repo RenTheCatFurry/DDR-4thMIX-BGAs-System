@@ -30,7 +30,6 @@ local layer2 = {
         }
     },
     effect = "spiral2in",
-    effectlength = 4,
     coloranim = 9
 }
 
