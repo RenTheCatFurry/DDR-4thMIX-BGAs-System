@@ -2,7 +2,7 @@ local layer1 = {
     textures = {
         {
             img = "toys/ed7_toys 1x4 (stretch).png",
-            rgb = {0,0,2/3},
+            rgb = {0,0,0.75},
             properties = {"noframes"}
         }
     },
