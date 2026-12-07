@@ -3329,6 +3329,11 @@ for i = 0, num_sprites - 1 do
                             r = color_values({0, 0, 255, 255})
                             g = color_values({128, 128, 255, 255})
                             b = 0
+
+                        elseif color_anim == 12 then
+                            r = color_values({255, 0, 113, 255})
+                            g = color_values({255, 0, 0, 0})
+                            b = color_values({0, 255, 100, 0})
                         end
 
                         if r and g and b then self:diffuse(r,g,b,1) end
