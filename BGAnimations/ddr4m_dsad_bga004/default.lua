@@ -1,14 +1,14 @@
 local layer1 = {
     textures = {
         {
-            img = "dsad/g88_dsad 5x3 (stretch).png",
-            size = {64,64},
-            frames = {9}
-        },
-        {
             img = "dsad/e88_dsad hsv000 5x3 (stretch).png",
             size = {64,64},
             frames = {10}
+        },
+        {
+            img = "dsad/g88_dsad 5x3 (stretch).png",
+            size = {64,64},
+            frames = {9}
         }
     },
     scroll = {2,4},
