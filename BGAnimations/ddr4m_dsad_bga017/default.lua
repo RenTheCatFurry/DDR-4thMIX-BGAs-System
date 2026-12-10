@@ -24,6 +24,7 @@ local layer2 = {
     },
     effect = "bgdistort1",
     effectlength = 4,
+    effectoffset = 0.5,
     blendmode = "Add"
 }
 
