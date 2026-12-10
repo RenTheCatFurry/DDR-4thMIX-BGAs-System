@@ -20,8 +20,14 @@ local layer2 = {
     blendmode = "Add",
     coloranim = 3,
     effect = "explodeinspin",
-    effectlength = 28,
-    fadelength = 28
+    effectlength = 14,
+    fadelength = 14,
+    fadealpha = 0.5,
+    properties = {
+        "effecthalf",
+        "fadelinear",
+        "fadeout"
+    }
 }
 
 return Def.ActorFrame{
