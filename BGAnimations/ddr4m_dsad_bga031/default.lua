@@ -1,5 +1,5 @@
 local layer1 = {
-    textures = {{rgb = {1,1,0.5}}},
+    textures = {{rgb = {1,1,0.6}}},
     effect = "bgdistort6"
 }
 
