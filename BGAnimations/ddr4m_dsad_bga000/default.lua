@@ -12,7 +12,10 @@ local layer1 = {
         }
     },
     scroll = {2,2},
-    coloranim = 2
+    coloranim = 2,
+    fadelength = 2,
+    fadeoffset = 0.25,
+    fadealpha = 0.5
 }
 
 local layer2 = {
