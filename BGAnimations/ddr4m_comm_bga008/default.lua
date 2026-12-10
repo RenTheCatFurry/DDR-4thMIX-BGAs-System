@@ -30,7 +30,7 @@ local layer2 = {
     effect = "bgmirror2",
     coloranim = 2,
     fadelength = 4,
-    fadeoffset = 0.25,
+    fadeoffset = 0.5,
     alpha = 0.75,
     blendmode = "Add"
 }
