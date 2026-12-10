@@ -1,16 +1,41 @@
 local layer1 = {
-    textures = {{}}
+    textures = {{}},
+    alpha = 2/3
 }
 
 local layer2 = {
     textures = {
         {
-            img = "dpop/fix002 3x3.png",
-            frames = {7,7,7,7,8,8,8,8,6,4,8,7,8,8,8,8},
-            delay = 0.5,
+            img = "dpop/j99_dpop 4x3 (stretch).png",
+            size = {80,80},
+            frames = {5,4},
+            delay = 1/3,
             properties = {"framesbeat"}
+        },
+        {
+            img = "dpop/j99_dpop 4x3 (stretch).png",
+            size = {80,80},
+            frames = {6,5,5,4,7},
+            delay = 1/3,
+            properties = {"framesbeat", "framesanim"}
+        },
+        {
+            img = "dpop/j99_dpop 4x3 (stretch).png",
+            size = {80,80},
+            frames = {5,4},
+            delay = 1/3,
+            properties = {"framesbeat"}
+        },
+        {
+            img = "dpop/j99_dpop 4x3 (stretch).png",
+            size = {80,80},
+            frames = {6,5,4,7},
+            delay = 1/3,
+            properties = {"framesbeat", "framesanim"}
         }
-    }
+    },
+    scroll = {2,4},
+    coloranim = 2
 }
 
 return Def.ActorFrame{
