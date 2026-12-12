@@ -2044,6 +2044,142 @@ if kaleidoscope2_effect then
     }
 end
 
+-------------------------------------------------------------
+-- COLORANIM: color RGB de la figura / sprite numero "i"
+-- Devuelve nil cuando no hay color nuevo (se conserva el anterior)
+-------------------------------------------------------------
+local COLORANIM0_COLORS = {
+    {0,0,1}, -- blue
+    {1,0,1}, -- magenta
+    {0,1,0}, -- green
+    {1,1,0}, -- yellow
+    {0,1,1}, -- cyan
+    {1,1,1}, -- white
+    {1,0,0}, -- red
+
+    -- duplicated colors
+    {0,0,1},
+    {1,0,1},
+    {0,1,0},
+    {1,1,0},
+    {0,1,1},
+    {1,1,1},
+    {1,0,0}
+}
+
+-- function to anim rgb channels (linear)
+local function color_values(values, speed)
+    local cv_effect_length = speed % 1
+    local keyframe = speed % #values
+
+    local value1, value2
+
+    for j = 0, #values - 1 do
+        if keyframe >= j and keyframe <= j + 1 then
+            value1 = values[j + 1]
+            value2 = values[(j + 1) % #values + 1]
+        end
+    end
+
+    return (value1 + (cv_effect_length * (value2 - value1))) / 255
+end
+
+local function coloranim_rgb(i, beat)
+    -- rgb channels animations (coloranim)
+    local speed = beat * 90
+    local r, g, b
+
+    if color_anim == 0 then
+        local time = (beat % 2) * (7 / 8)
+        local keyframe = i % 7
+
+        if time < 0.25 then
+            local c = COLORANIM0_COLORS[keyframe % 7 + 1]
+            r, g, b = c[1], c[2], c[3]
+        elseif time > 0.25 and time < 0.5 then
+            local c = COLORANIM0_COLORS[keyframe % 7 + 3]
+            r, g, b = c[1], c[2], c[3]
+        elseif time > 0.5 and time < 0.75 then
+            local c = COLORANIM0_COLORS[keyframe % 7 + 5]
+            r, g, b = c[1], c[2], c[3]
+        elseif time > 0.75 and time < 1 then
+            local c = COLORANIM0_COLORS[keyframe % 7 + 7]
+            r, g, b = c[1], c[2], c[3]
+        elseif time > 1 and time < 1.25 then
+            local c = COLORANIM0_COLORS[keyframe % 7 + 2]
+            r, g, b = c[1], c[2], c[3]
+        elseif time > 1.25 and time < 1.5 then
+            local c = COLORANIM0_COLORS[keyframe % 7 + 4]
+            r, g, b = c[1], c[2], c[3]
+        elseif time > 1.5 and time < 1.75 then
+            local c = COLORANIM0_COLORS[keyframe % 7 + 6]
+            r, g, b = c[1], c[2], c[3]
+        end
+
+    elseif color_anim == 1 then
+        r = (math.sin(math.rad(speed)) + 1) / 2
+        g = (math.sin(math.rad(120 + speed)) + 1) / 2
+        b = (math.sin(math.rad(240 + speed)) + 1) / 2
+
+    elseif color_anim == 2 then
+        r = (math.sin(math.rad(speed + i * 36)) + 1) / 2
+        g = (math.sin(math.rad(120 + speed + i * 36)) + 1) / 2
+        b = (math.sin(math.rad(240 + speed + i * 36)) + 1) / 2
+
+    elseif color_anim == 3 then
+        r = 1
+        g = color_values({0, 128, 255}, beat + i)
+        b = 0
+
+    elseif color_anim == 4 then
+        r = 238 / 255
+        g = color_values({8  , 199, 154, 13 , 207, 137, 15 , 217, 124, 27 , 224, 107, 37 , 226, 90 , 47 , 234, 72 , 65 , 236}, beat + i)
+        b = color_values({226, 17 , 60 , 221, 5  , 82 , 214, 0  , 102, 209, 0  , 119, 197, 0  , 134, 187, 0  , 154, 167, 0  }, beat + i)
+
+    elseif color_anim == 5 then
+        r = color_values({218, 205, 244, 246, 205, 217, 255, 231, 201, 233, 255}, beat + i)
+        g = color_values({252, 119, 10 , 185, 236, 46 , 49 , 234, 185, 8  , 120}, beat + i)
+        b = color_values({26 , 122, 85 , 0  , 61 , 126, 43 , 0  , 102, 115, 10 }, beat + i)
+
+    elseif color_anim == 6 then
+        r = 0
+        g = color_values({0, 128, 255}, beat + i)
+        b = 1
+
+    elseif color_anim == 7 then
+        r = color_values({0  , 128, 255}, beat + i)
+        g = color_values({255, 128, 0}, beat + i)
+        b = 1
+
+    elseif color_anim == 8 then
+        r = color_values({26 , 122, 85 , 0  , 61 , 126, 43 , 0  , 102, 115, 10 }, beat + i)
+        g = color_values({252, 119, 10 , 185, 236, 46 , 49 , 234, 185, 8  , 120}, beat + i)
+        b = color_values({218, 205, 244, 246, 205, 217, 255, 231, 201, 233, 255}, beat + i)
+
+    elseif color_anim == 9 then
+        r = color_values({0, 128, 255}, beat + i)
+        g = 0
+        b = color_values({255, 128, 0}, beat + i)
+
+    elseif color_anim == 10 then
+        r = color_values({0, 160, 90}, beat + i)
+        g = color_values({0, 255, 160}, beat + i)
+        b = color_values({255, 0, 79}, beat + i)
+
+    elseif color_anim == 11 then
+        r = color_values({0, 0, 255, 255}, beat + i)
+        g = color_values({128, 128, 255, 255}, beat + i)
+        b = 0
+
+    elseif color_anim == 12 then
+        r = color_values({207, 0  , 103, 224, 224, 77 , 11 , 218, 223, 180, 0  , 160, 224, 223, 28 , 55 , 223}, beat + i)
+        g = color_values({209, 0  , 0  , 0  , 212, 77 , 0  , 0  , 143, 179, 0  , 0  , 38 , 221, 27 , 0  , 0  }, beat + i)
+        b = color_values({0  , 207, 94 , 0  , 0  , 124, 191, 0  , 0  , 23 , 219, 44 , 0  , 0  , 171, 144, 0  }, beat + i)
+    end
+
+    return r, g, b
+end
+
 -- kaleidoscope ddr (PASO 3 de default.lua: anillo 1 -- 16 triangulos,
 -- anillo 2 -- 16 quads, anillo 3 -- 16 quads; calibrado 1:1 con el
 -- NO$PSX de DDR 5th Mix. Geometria, segmentos, radios, velocidades,
@@ -2137,7 +2273,27 @@ if kaleidoscope1_effect then
         return mirror_uv(raw_u) * adjust_u, mirror_uv(raw_v) * adjust_v
     end
 
-    local function build_static_mesh(beat, adjust_u, adjust_v)
+    -- Orden de las figuras segun DDR 4thMIX (en sentido antihorario,
+    -- partiendo justo encima de las 3 en punto):
+    --   i =  0..15  cuadrilateros exteriores (anillo 3, 2 triangulos)
+    --   i = 16..31  cuadrilateros medios     (anillo 2, 2 triangulos)
+    --   i = 32..47  triangulos centrales     (anillo 1, 1 triangulo)
+    local OUTER_FIRST  = 0
+    local MIDDLE_FIRST = 16
+    local CENTER_FIRST = 32
+
+    -- Pinta "count" vertices consecutivos con el color de la figura "i"
+    local function paint_figure(first_vertex, count, i, color_beat)
+        local r, g, b = coloranim_rgb(i, color_beat)
+        if not (r and g and b) then return end
+
+        for vi = first_vertex, first_vertex + count - 1 do
+            local col = vertices[vi][2]
+            col[1], col[2], col[3] = r, g, b
+        end
+    end
+
+    local function build_static_mesh(beat, adjust_u, adjust_v, color_beat)
         local angle_step = (math.pi * 2) / NUM_SEGMENTS
         local half_angle_tan = math.tan(angle_step * 0.5)
         local cx, cy = SCREEN_CENTER_X, SCREEN_CENTER_Y
@@ -2226,6 +2382,16 @@ if kaleidoscope1_effect then
             set_vert(x3, y3, uL2, vL2)
             set_vert(x6, y6, uR3, vR3)
             set_vert(x4, y4, uR2, vR2)
+
+            -- 4. coloranim: la figura gira junto con su color
+            if color_anim then
+                local first = s * 15 + 1                -- 15 vertices por sector
+                local order = NUM_SEGMENTS - 1 - s      -- orden antihorario
+
+                paint_figure(first,     3, CENTER_FIRST + order, color_beat)
+                paint_figure(first + 3, 6, MIDDLE_FIRST + order, color_beat)
+                paint_figure(first + 9, 6, OUTER_FIRST  + order, color_beat)
+            end
         end
     end
 
@@ -2251,7 +2417,7 @@ if kaleidoscope1_effect then
                 local adjust_u = (load_song_bg or colorama_fix) and (SCREEN_WIDTH / tex:GetTextureWidth()) or 1
                 local adjust_v = (load_song_bg or colorama_fix) and (SCREEN_HEIGHT / tex:GetTextureHeight()) or 1
 
-                build_static_mesh(0, adjust_u, adjust_v)
+                build_static_mesh(0, adjust_u, adjust_v, 0)
                 self:SetVertices(vertices)
             end
 
@@ -2285,7 +2451,7 @@ if kaleidoscope1_effect then
                     beat = (beat + effect_offset) / effect_length
                 end
 
-                build_static_mesh(beat, adjust_u, adjust_v)
+                build_static_mesh(beat, adjust_u, adjust_v, params.beat)
                 self:SetVertices(vertices)
             end
         end
@@ -3178,7 +3344,8 @@ for i = 0, num_sprites - 1 do
 
             -- RGB channel animations
             OnCommand = function(self)
-                if color_anim then
+                -- kaleidoscope1 aplica coloranim por figura en su malla
+                if color_anim and not kaleidoscope1_effect then
                     -- get beat where BGAnimation start
                     local start_beat = GAMESTATE:GetSongPosition():GetSongBeat()
 
@@ -3187,155 +3354,7 @@ for i = 0, num_sprites - 1 do
                         local beat = song_position:GetSongBeat()
                         beat = beat - start_beat
 
-                        -- function to anim rgb channels (linear)
-                        local function color_values(values)
-                            local speed = beat + i
-                            local cv_effect_length = speed % 1
-                            local keyframe = speed % #values
-
-                            local value1, value2
-
-                            for j = 0, #values - 1 do
-                                if keyframe >= j and keyframe <= j + 1 then
-                                    value1 = values[j + 1]
-                                    value2 = values[(j + 1) % #values + 1]
-                                end
-                            end
-
-                            return (value1 + (cv_effect_length * (value2 - value1))) / 255
-                        end
-
-                        -- rgb channels animations (coloranim)
-                        local speed = beat * 90
-                        local r, g, b
-
-                        if color_anim == 0 then
-                            local time = (beat % 2) * (7 / 8)
-                            local keyframe = i % 7
-                            local colors = {
-                                {0,0,1}, -- blue
-                                {1,0,1}, -- magenta
-                                {0,1,0}, -- green
-                                {1,1,0}, -- yellow
-                                {0,1,1}, -- cyan
-                                {1,1,1}, -- white
-                                {1,0,0}, -- red
-
-                                -- duplicated colors
-                                {0,0,1},
-                                {1,0,1},
-                                {0,1,0},
-                                {1,1,0},
-                                {0,1,1},
-                                {1,1,1},
-                                {1,0,0}
-                            }
-
-                            if time < 0.25 then
-                                self:diffuse(
-                                    colors[keyframe % 7 + 1][1],
-                                    colors[keyframe % 7 + 1][2],
-                                    colors[keyframe % 7 + 1][3],1
-                                )
-                            elseif time > 0.25 and time < 0.5 then
-                                self:diffuse(
-                                    colors[keyframe % 7 + 3][1],
-                                    colors[keyframe % 7 + 3][2],
-                                    colors[keyframe % 7 + 3][3],1
-                                )
-                            elseif time > 0.5 and time < 0.75 then
-                                self:diffuse(
-                                    colors[keyframe % 7 + 5][1],
-                                    colors[keyframe % 7 + 5][2],
-                                    colors[keyframe % 7 + 5][3],1
-                                )
-                            elseif time > 0.75 and time < 1 then
-                                self:diffuse(
-                                    colors[keyframe % 7 + 7][1],
-                                    colors[keyframe % 7 + 7][2],
-                                    colors[keyframe % 7 + 7][3],1
-                                )
-                            elseif time > 1 and time < 1.25 then
-                                self:diffuse(
-                                    colors[keyframe % 7 + 2][1],
-                                    colors[keyframe % 7 + 2][2],
-                                    colors[keyframe % 7 + 2][3],1
-                                )
-                            elseif time > 1.25 and time < 1.5 then
-                                self:diffuse(
-                                    colors[keyframe % 7 + 4][1],
-                                    colors[keyframe % 7 + 4][2],
-                                    colors[keyframe % 7 + 4][3],1
-                                )
-                            elseif time > 1.5 and time < 1.75 then
-                                self:diffuse(
-                                    colors[keyframe % 7 + 6][1],
-                                    colors[keyframe % 7 + 6][2],
-                                    colors[keyframe % 7 + 6][3],1
-                                )
-                            end
-                        
-                        elseif color_anim == 1 then
-                            r = (math.sin(math.rad(speed)) + 1) / 2
-                            g = (math.sin(math.rad(120 + speed)) + 1) / 2
-                            b = (math.sin(math.rad(240 + speed)) + 1) / 2
-
-                        elseif color_anim == 2 then
-                            r = (math.sin(math.rad(speed + i * 36)) + 1) / 2
-                            g = (math.sin(math.rad(120 + speed + i * 36)) + 1) / 2
-                            b = (math.sin(math.rad(240 + speed + i * 36)) + 1) / 2
-
-                        elseif color_anim == 3 then
-                            r = 1
-                            g = color_values({0, 128, 255})
-                            b = 0
-
-                        elseif color_anim == 4 then
-                            r = 238 / 255
-                            g = color_values({8  , 199, 154, 13 , 207, 137, 15 , 217, 124, 27 , 224, 107, 37 , 226, 90 , 47 , 234, 72 , 65 , 236})
-                            b = color_values({226, 17 , 60 , 221, 5  , 82 , 214, 0  , 102, 209, 0  , 119, 197, 0  , 134, 187, 0  , 154, 167, 0  })
-
-                        elseif color_anim == 5 then
-                            r = color_values({218, 205, 244, 246, 205, 217, 255, 231, 201, 233, 255})
-                            g = color_values({252, 119, 10 , 185, 236, 46 , 49 , 234, 185, 8  , 120})
-                            b = color_values({26 , 122, 85 , 0  , 61 , 126, 43 , 0  , 102, 115, 10 })
-
-                        elseif color_anim == 6 then
-                            r = 0
-                            g = color_values({0, 128, 255})
-                            b = 1
-
-                        elseif color_anim == 7 then
-                            r = color_values({0  , 128, 255})
-                            g = color_values({255, 128, 0})
-                            b = 1
-
-                        elseif color_anim == 8 then
-                            r = color_values({26 , 122, 85 , 0  , 61 , 126, 43 , 0  , 102, 115, 10 })
-                            g = color_values({252, 119, 10 , 185, 236, 46 , 49 , 234, 185, 8  , 120})
-                            b = color_values({218, 205, 244, 246, 205, 217, 255, 231, 201, 233, 255})
-
-                        elseif color_anim == 9 then
-                            r = color_values({0, 128, 255})
-                            g = 0
-                            b = color_values({255, 128, 0})
-
-                        elseif color_anim == 10 then
-                            r = color_values({0, 160, 90})
-                            g = color_values({0, 255, 160})
-                            b = color_values({255, 0, 79})
-
-                        elseif color_anim == 11 then
-                            r = color_values({0, 0, 255, 255})
-                            g = color_values({128, 128, 255, 255})
-                            b = 0
-
-                        elseif color_anim == 12 then
-                            r = color_values({207, 0  , 103, 224, 224, 77 , 11 , 218, 223, 180, 0  , 160, 224, 223, 28 , 55 , 223})
-                            g = color_values({209, 0  , 0  , 0  , 212, 77 , 0  , 0  , 143, 179, 0  , 0  , 38 , 221, 27 , 0  , 0  })
-                            b = color_values({0  , 207, 94 , 0  , 0  , 124, 191, 0  , 0  , 23 , 219, 44 , 0  , 0  , 171, 144, 0  })
-                        end
-
+                        local r, g, b = coloranim_rgb(i, beat)
                         if r and g and b then self:diffuse(r,g,b,1) end
                     end)
                 end
