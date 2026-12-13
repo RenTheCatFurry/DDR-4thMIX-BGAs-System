@@ -35,7 +35,7 @@ local layer2 = {
         }
     },
     effect = "explodein",
-    effectlength = 6,
+    effectlength = 5,
     blendmode = "Add"
 }
 
