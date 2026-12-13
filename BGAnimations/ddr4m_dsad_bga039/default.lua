@@ -9,7 +9,7 @@ local layer1 = {
 
 local blackbg = {
     textures = {{}},
-    alpha = 0.5,
+    alpha = 0.25,
     properties = {"blackbg"}
 }
 
