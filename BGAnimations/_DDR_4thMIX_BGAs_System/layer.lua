@@ -278,7 +278,7 @@ elseif effect == "bgdooropen" or effect == "bgdoorclose" then
 elseif effect == "kaleidoscope2" then
     kaleidoscope2_effect = true
     bg_mode = true
-    num_sprites = 90
+    num_sprites = 1
 
 elseif
 effect == "kaleidoscope1" or
@@ -1914,136 +1914,6 @@ if tilespin_effect then
     }
 end
 
--- kaleidoscope 2
-local kaleidoscope2_amv
-
-if kaleidoscope2_effect then
-    -------------------------------------------------------------
-    -- FLYWEIGHT / MEMORIA ESTÁTICA
-    -------------------------------------------------------------
-    -- 1. Triángulo base (Posiciones físicas que jamás cambian)
-    local adjust_w = DDR_SCREEN_RATIO / SCREEN_RATIO
-
-    local POSITIONS = {
-        {-SCREEN_WIDTH / 13.75 * adjust_w, SCREEN_HEIGHT/6, 0},
-        {SCREEN_WIDTH / 13.75 * adjust_w, SCREEN_HEIGHT/6, 0},
-        {0, 0, 0}
-    }
-
-    -- 2. Baricentro precalculado (evita divisiones continuas)
-    local TRI_CENTER_X = (POSITIONS[1][1] + POSITIONS[2][1] + POSITIONS[3][1]) / 3
-    local TRI_CENTER_Y = (POSITIONS[1][2] + POSITIONS[2][2] + POSITIONS[3][2]) / 3
-
-    -- 3. Tabla única reutilizable (Pool de vértices)
-    -- Asignamos la memoria una sola vez al cargar el archivo
-    local vertices = {
-        { POSITIONS[1], {1, 1, 1, 1}, {0, 0} },
-        { POSITIONS[2], {1, 1, 1, 1}, {0, 0} },
-        { POSITIONS[3], {1, 1, 1, 1}, {0, 0} }
-    }
-
-    local function update_vertices(tex_width, tex_height, beat)
-        if not tex_width or tex_width == 0 then tex_width = SCREEN_WIDTH end
-        if not tex_height or tex_height == 0 then tex_height = SCREEN_HEIGHT end
-
-        local adjust_u = (load_song_bg or colorama_fix) and (SCREEN_WIDTH / tex_width) or 1
-        local adjust_v = (load_song_bg or colorama_fix) and (SCREEN_HEIGHT / tex_height) or 1
-
-        -- kaleidoscope parameters
-        --[[
-        local scale_x = 0.5 / SCREEN_RATIO
-        local scale_y = 1
-        local offset_x = -0.1
-        local offset_y = -0.025
-        local skew_x = 0.5
-        local skew_y = -0.25
-        ]]
-
-        local scale_x = 0.5 / SCREEN_RATIO
-        local scale_y = 1
-        local offset_x = -0.1
-        local offset_y = -0.025
-        local skew_x = -1/3
-        local skew_y = -1
-
-        local effect_len = effect_length * 16
-        local base_rotation = math.pi / 2
-        local angle = base_rotation - ((beat or 0) / effect_len) * (math.pi * 2)
-
-        local cos_a = math.cos(angle)
-        local sin_a = math.sin(angle)
-
-        local center_u = adjust_u * 0.5
-        local center_v = adjust_v * 0.5
-
-        -- ACTUALIZACIÓN MUTABLE (Sin crear nuevas tablas)
-        for i = 1, 3 do
-            local rel_x = -((POSITIONS[i][1] - TRI_CENTER_X) / SCREEN_WIDTH)
-            local rel_y = (POSITIONS[i][2] - TRI_CENTER_Y) / SCREEN_HEIGHT
-
-            local skewed_x = rel_x + (rel_y * skew_x)
-            local skewed_y = rel_y + (rel_x * skew_y)
-
-            local u = skewed_x * SCREEN_RATIO * scale_x * adjust_u + offset_x
-            local v = skewed_y * scale_y * adjust_v + offset_y
-
-            -- Modificamos los valores directamente en el array ya existente
-            local rot_u = center_u + (u * cos_a - v * sin_a)
-            local rot_v = center_v + (u * sin_a + v * cos_a)
-
-            -- Inyección directa en la coordenada UV (sub-índice 3)
-            vertices[i][3][1] = rot_u
-            vertices[i][3][2] = rot_v
-        end
-    end
-
-    kaleidoscope2_amv = Def.ActorMultiVertex{
-        Texture = first_texture.img,
-
-        InitCommand = function(self)
-            self:SetDrawState{Mode = "DrawMode_Triangles"}
-        end,
-
-        OnCommand = function(self)
-            if load_song_bg and song_bg_tex then
-                self:SetTexture(song_bg_tex:GetTexture())
-                self:SetTextureFiltering(true)
-            elseif colorama_fix and colorama_fix_tex then
-                self:SetTexture(colorama_fix_tex:GetTexture())
-                self:SetTextureFiltering(set_texture_filtering or false)
-            end
-
-            local tex = self:GetTexture()
-            if tex then
-                update_vertices(tex:GetTextureWidth(), tex:GetTextureHeight(), 0)
-                self:SetVertices(vertices)
-            end
-
-            -- Blend mode y colores
-            self:blend(blend_mode)
-            if first_texture.rgb then
-                local rgb = first_texture.rgb
-                self:diffuse(rgb[1], rgb[2], rgb[3], alpha)
-            else
-                self:diffuse(1,1,1,alpha)
-            end
-
-            if first_texture.glow then
-                local glow = first_texture.glow
-                self:glow(glow[1], glow[2], glow[3], glow[4])
-            end
-        end,
-
-        BeatMessageCommand = function(self, params)
-            local tex = self:GetTexture()
-            if tex then
-                update_vertices(tex:GetTextureWidth(), tex:GetTextureHeight(), params.beat)
-                self:SetVertices(vertices)
-            end
-        end
-    }
-end
-
 -------------------------------------------------------------
 -- COLORANIM: color RGB de la figura / sprite numero "i"
 -- Devuelve nil cuando no hay color nuevo (se conserva el anterior)
@@ -2180,6 +2050,284 @@ local function coloranim_rgb(i, beat)
     return r, g, b
 end
 
+-------------------------------------------------------------
+-- CAPA DE GLOW DE LOS CALEIDOSCOPIOS
+-- TextureMode_Glow: el RGB sale del color de cada vertice y de la
+-- textura solo se usa el alfa (las zonas transparentes no se pintan)
+-------------------------------------------------------------
+local function kaleido_glow_amv(glow_vertices)
+    return Def.ActorMultiVertex{
+        InitCommand = function(self)
+            self:SetDrawState{Mode = "DrawMode_Triangles"}
+        end,
+
+        OnCommand = function(self)
+            -- reutiliza la textura que ya cargo la malla base: pedirla de
+            -- nuevo por su ruta relativa da "Couldn't load"
+            local tex = self:GetParent():GetChild("Base"):GetTexture()
+            if tex then self:SetTexture(tex) end
+
+            if load_song_bg and song_bg_tex then
+                self:SetTextureFiltering(true)
+            elseif colorama_fix and colorama_fix_tex then
+                self:SetTextureFiltering(set_texture_filtering or false)
+            end
+
+            self:SetTextureMode("TextureMode_Glow")
+            self:blend(blend_mode)
+            self:SetVertices(glow_vertices)
+        end,
+
+        BeatMessageCommand = function(self)
+            self:SetVertices(glow_vertices)
+        end
+    }
+end
+
+-- kaleidoscope 2
+local kaleidoscope2_amv
+
+if kaleidoscope2_effect then
+    -------------------------------------------------------------
+    -- FLYWEIGHT: 1 sola malla con las 90 figuras
+    -------------------------------------------------------------
+    -- 1. Triángulo base (Posiciones físicas que jamás cambian)
+    local adjust_w = DDR_SCREEN_RATIO / SCREEN_RATIO
+
+    local POSITIONS = {
+        {-SCREEN_WIDTH / 13.75 * adjust_w, SCREEN_HEIGHT/6, 0},
+        {SCREEN_WIDTH / 13.75 * adjust_w, SCREEN_HEIGHT/6, 0},
+        {0, 0, 0}
+    }
+
+    -- 2. Baricentro precalculado (evita divisiones continuas)
+    local TRI_CENTER_X = (POSITIONS[1][1] + POSITIONS[2][1] + POSITIONS[3][1]) / 3
+    local TRI_CENTER_Y = (POSITIONS[1][2] + POSITIONS[2][2] + POSITIONS[3][2]) / 3
+
+    -- 3. Posicion de cada figura
+    -- [i] = { x_mult, y_mult, rotz, zoomx, zoomy } (zoom nil = 1)
+    local factor = DDR_SCREEN_RATIO / SCREEN_RATIO
+    local sw7 = SCREEN_WIDTH / 7
+    local sh6 = SCREEN_HEIGHT / 6
+
+    local DATA = {
+        [0]  = {6, 4, 0},            [1]  = {6, 6, 180, -1},     [2]  = {6, 6, 240},
+        [3]  = {7.5, 5, 60, -1},     [4]  = {7.5, 5, 120, 1},    [5]  = {6, 4, 120, 1, -1},
+        [6]  = {6, 2, 0},            [7]  = {6, 4, 180, -1},     [8]  = {6, 4, 240},
+        [9]  = {7.5, 3, 60, -1},     [10] = {7.5, 3, 120, 1},    [11] = {6, 2, 120, 1, -1},
+        [12] = {6, 0, 0},            [13] = {6, 2, 180, -1},     [14] = {6, 2, 240},
+        [15] = {7.5, 1, 60, -1},     [16] = {7.5, 1, 120, 1},    [17] = {6, 0, 120, 1, -1},
+
+        [18] = {4.5, 5, 0},          [19] = {4.5, 1, 180, -1},   [20] = {4.5, 1, 240},
+        [21] = {6, 0, 60, -1},       [22] = {6, 6, 120, 1},      [23] = {4.5, 5, 120, 1, -1},
+        [24] = {4.5, 3, 0},          [25] = {4.5, 5, 180, -1},   [26] = {4.5, 5, 240},
+        [27] = {6, 4, 60, -1},       [28] = {6, 4, 120, 1},      [29] = {4.5, 3, 120, 1, -1},
+        [30] = {4.5, 1, 0},          [31] = {4.5, 3, 180, -1},   [32] = {4.5, 3, 240},
+        [33] = {6, 2, 60, -1},       [34] = {6, 2, 120, 1},      [35] = {4.5, 1, 120, 1, -1},
+
+        [36] = {3, 4, 0},            [37] = {3, 6, 180, -1},     [38] = {3, 6, 240},
+        [39] = {4.5, 5, 60, -1},     [40] = {4.5, 5, 120, 1},    [41] = {3, 4, 120, 1, -1},
+        [42] = {3, 2, 0},            [43] = {3, 4, 180, -1},     [44] = {3, 4, 240},
+        [45] = {4.5, 3, 60, -1},     [46] = {4.5, 3, 120, 1},    [47] = {3, 2, 120, 1, -1},
+        [48] = {3, 0, 0},            [49] = {3, 2, 180, -1},     [50] = {3, 2, 240},
+        [51] = {4.5, 1, 60, -1},     [52] = {4.5, 1, 120, 1},    [53] = {3, 0, 120, 1, -1},
+
+        [54] = {1.5, 5, 0},          [55] = {1.5, 1, 180, -1},   [56] = {1.5, 1, 240},
+        [57] = {3, 0, 60, -1},       [58] = {3, 6, 120, 1},      [59] = {1.5, 5, 120, 1, -1},
+        [60] = {1.5, 3, 0},          [61] = {1.5, 5, 180, -1},   [62] = {1.5, 5, 240},
+        [63] = {3, 4, 60, -1},       [64] = {3, 4, 120, 1},      [65] = {1.5, 3, 120, 1, -1},
+        [66] = {1.5, 1, 0},          [67] = {1.5, 3, 180, -1},   [68] = {1.5, 3, 240},
+        [69] = {3, 2, 60, -1},       [70] = {3, 2, 120, 1},      [71] = {1.5, 1, 120, 1, -1},
+
+        [72] = {0, 4, 0},            [73] = {0, 6, 180, -1},     [74] = {0, 6, 240},
+        [75] = {1.5, 5, 60, -1},     [76] = {1.5, 5, 120, 1},    [77] = {0, 4, 120, 1, -1},
+        [78] = {0, 2, 0},            [79] = {0, 4, 180, -1},     [80] = {0, 4, 240},
+        [81] = {1.5, 3, 60, -1},     [82] = {1.5, 3, 120, 1},    [83] = {0, 2, 120, 1, -1},
+        [84] = {0, 0, 0},            [85] = {0, 2, 180, -1},     [86] = {0, 2, 240},
+        [87] = {1.5, 1, 60, -1},     [88] = {1.5, 1, 120, 1},    [89] = {0, 0, 120, 1, -1}
+    }
+
+    local NUM_FIGURES = 90
+
+    -- Geometria equilatera exacta: las figuras comparten borde sin
+    -- encimarse (si se enciman, el glow se suma dos veces y deja lineas
+    -- claras). POSITIONS se sigue usando para las UV, que no cambian
+    local side = sh6 * 2 / math.sqrt(3)     -- lado del triangulo
+    local corner_x = { -side / 2, side / 2, 0 }
+    local center_x = sw7 * 3.5 * factor     -- centro de la pantalla
+
+    -- Las 90 figuras muestran la misma parte de la textura: comparten
+    -- 3 tablas UV y por frame solo se calculan esas 3
+    local shared_uv = { {0, 0}, {0, 0}, {0, 0} }
+
+    -- 4. Las posiciones se calculan una sola vez (zoom -> giro -> traslado)
+    local vertices = {}
+    for i = 0, NUM_FIGURES - 1 do
+        local d = DATA[i]
+        local x, y = center_x + (d[1] - 3.5) * side, sh6 * d[2]
+        local rot = math.rad(d[3])
+        local cos_r, sin_r = math.cos(rot), math.sin(rot)
+
+        for k = 1, 3 do
+            local px = corner_x[k] * (d[4] or 1)
+            local py = POSITIONS[k][2] * (d[5] or 1)
+
+            vertices[i * 3 + k] = {
+                { x + px * cos_r - py * sin_r, y + px * sin_r + py * cos_r, 0 },
+                {1, 1, 1, 1},
+                shared_uv[k]
+            }
+        end
+    end
+
+    -- Orden de color: rgb -> glow -> coloranim
+    -- Con coloranim el glow va en una segunda malla en modo glow para
+    -- poder teñirlo figura por figura
+    local kaleido_glow = first_texture.glow
+    local glow_layer = color_anim and kaleido_glow and kaleido_glow[4] > 0
+    local glow_vertices = {}
+
+    if glow_layer then
+        for vi = 1, #vertices do
+            glow_vertices[vi] = {
+                vertices[vi][1],
+                {kaleido_glow[1], kaleido_glow[2], kaleido_glow[3], kaleido_glow[4]},
+                vertices[vi][3]
+            }
+        end
+    end
+
+    local function paint_figures(color_beat)
+        for i = 0, NUM_FIGURES - 1 do
+            local r, g, b = coloranim_rgb(i, color_beat)
+
+            if r and g and b then
+                for vi = i * 3 + 1, i * 3 + 3 do
+                    local col = vertices[vi][2]
+                    col[1], col[2], col[3] = r, g, b
+
+                    if glow_layer then
+                        local glow_col = glow_vertices[vi][2]
+                        glow_col[1] = kaleido_glow[1] * r
+                        glow_col[2] = kaleido_glow[2] * g
+                        glow_col[3] = kaleido_glow[3] * b
+                    end
+                end
+            end
+        end
+    end
+
+    local function update_uv(tex_width, tex_height, beat)
+        if not tex_width or tex_width == 0 then tex_width = SCREEN_WIDTH end
+        if not tex_height or tex_height == 0 then tex_height = SCREEN_HEIGHT end
+
+        local adjust_u = (load_song_bg or colorama_fix) and (SCREEN_WIDTH / tex_width) or 1
+        local adjust_v = (load_song_bg or colorama_fix) and (SCREEN_HEIGHT / tex_height) or 1
+
+        -- kaleidoscope parameters
+        --[[
+        local scale_x = 0.5 / SCREEN_RATIO
+        local scale_y = 1
+        local offset_x = -0.1
+        local offset_y = -0.025
+        local skew_x = 0.5
+        local skew_y = -0.25
+        ]]
+
+        local scale_x = 0.5 / SCREEN_RATIO
+        local scale_y = 1
+        local offset_x = -0.1
+        local offset_y = -0.025
+        local skew_x = -1/3
+        local skew_y = -1
+
+        local effect_len = effect_length * 16
+        local base_rotation = math.pi / 2
+        local angle = base_rotation - ((beat or 0) / effect_len) * (math.pi * 2)
+
+        local cos_a = math.cos(angle)
+        local sin_a = math.sin(angle)
+
+        local center_u = adjust_u * 0.5
+        local center_v = adjust_v * 0.5
+
+        -- ACTUALIZACIÓN MUTABLE (Sin crear nuevas tablas)
+        for i = 1, 3 do
+            local rel_x = -((POSITIONS[i][1] - TRI_CENTER_X) / SCREEN_WIDTH)
+            local rel_y = (POSITIONS[i][2] - TRI_CENTER_Y) / SCREEN_HEIGHT
+
+            local skewed_x = rel_x + (rel_y * skew_x)
+            local skewed_y = rel_y + (rel_x * skew_y)
+
+            local u = skewed_x * SCREEN_RATIO * scale_x * adjust_u + offset_x
+            local v = skewed_y * scale_y * adjust_v + offset_y
+
+            -- Modificamos los valores directamente en el array ya existente
+            local rot_u = center_u + (u * cos_a - v * sin_a)
+            local rot_v = center_v + (u * sin_a + v * cos_a)
+
+            -- Inyección directa en la coordenada UV (sub-índice 3)
+            shared_uv[i][1] = rot_u
+            shared_uv[i][2] = rot_v
+        end
+    end
+
+    kaleidoscope2_amv = Def.ActorMultiVertex{
+        Texture = first_texture.img,
+
+        InitCommand = function(self)
+            self:SetDrawState{Mode = "DrawMode_Triangles"}
+        end,
+
+        OnCommand = function(self)
+            if load_song_bg and song_bg_tex then
+                self:SetTexture(song_bg_tex:GetTexture())
+                self:SetTextureFiltering(true)
+            elseif colorama_fix and colorama_fix_tex then
+                self:SetTexture(colorama_fix_tex:GetTexture())
+                self:SetTextureFiltering(set_texture_filtering or false)
+            end
+
+            local tex = self:GetTexture()
+            if tex then
+                update_uv(tex:GetTextureWidth(), tex:GetTextureHeight(), 0)
+                self:SetVertices(vertices)
+            end
+
+            -- Blend mode y colores
+            self:blend(blend_mode)
+            if first_texture.rgb then
+                local rgb = first_texture.rgb
+                self:diffuse(rgb[1], rgb[2], rgb[3], alpha)
+            else
+                self:diffuse(1,1,1,alpha)
+            end
+
+            if first_texture.glow and not glow_layer then
+                local glow = first_texture.glow
+                self:glow(glow[1], glow[2], glow[3], glow[4])
+            end
+        end,
+
+        BeatMessageCommand = function(self, params)
+            local tex = self:GetTexture()
+            if tex then
+                update_uv(tex:GetTextureWidth(), tex:GetTextureHeight(), params.beat)
+                if color_anim then paint_figures(params.beat) end
+                self:SetVertices(vertices)
+            end
+        end
+    }
+
+    if glow_layer then
+        kaleidoscope2_amv.Name = "Base"
+        kaleidoscope2_amv = Def.ActorFrame{
+            kaleidoscope2_amv,
+            kaleido_glow_amv(glow_vertices)
+        }
+    end
+end
+
 -- kaleidoscope ddr (PASO 3 de default.lua: anillo 1 -- 16 triangulos,
 -- anillo 2 -- 16 quads, anillo 3 -- 16 quads; calibrado 1:1 con el
 -- NO$PSX de DDR 5th Mix. Geometria, segmentos, radios, velocidades,
@@ -2282,14 +2430,40 @@ if kaleidoscope1_effect then
     local MIDDLE_FIRST = 16
     local CENTER_FIRST = 32
 
+    -- Orden de color: rgb -> glow -> coloranim
+    -- El glow del motor es un solo color para todo el actor, asi que con
+    -- coloranim se dibuja en una segunda malla en modo glow que comparte
+    -- las posiciones y se tine figura por figura.
+    local kaleido_glow = first_texture.glow
+    local glow_layer = color_anim and kaleido_glow and kaleido_glow[4] > 0
+    local glow_vertices = {}
+
+    if glow_layer then
+        for vi = 1, #vertices do
+            glow_vertices[vi] = {
+                vertices[vi][1],
+                {kaleido_glow[1], kaleido_glow[2], kaleido_glow[3], kaleido_glow[4]},
+                vertices[vi][3]
+            }
+        end
+    end
+
     -- Pinta "count" vertices consecutivos con el color de la figura "i"
     local function paint_figure(first_vertex, count, i, color_beat)
-        local r, g, b = coloranim_rgb(i, color_beat)
+        -- DDR 4thMIX recorre la secuencia de colores al reves (47 -> 0)
+        local r, g, b = coloranim_rgb(NUM_SEGMENTS * 3 - 1 - i, color_beat)
         if not (r and g and b) then return end
 
         for vi = first_vertex, first_vertex + count - 1 do
             local col = vertices[vi][2]
             col[1], col[2], col[3] = r, g, b
+
+            if glow_layer then
+                local glow_col = glow_vertices[vi][2]
+                glow_col[1] = kaleido_glow[1] * r
+                glow_col[2] = kaleido_glow[2] * g
+                glow_col[3] = kaleido_glow[3] * b
+            end
         end
     end
 
@@ -2430,7 +2604,7 @@ if kaleidoscope1_effect then
                 self:diffuse(1,1,1,alpha)
             end
 
-            if first_texture.glow then
+            if first_texture.glow and not glow_layer then
                 local glow = first_texture.glow
                 self:glow(glow[1], glow[2], glow[3], glow[4])
             end
@@ -2456,6 +2630,14 @@ if kaleidoscope1_effect then
             end
         end
     }
+
+    if glow_layer then
+        kaleidoscope1_amv.Name = "Base"
+        kaleidoscope1_amv = Def.ActorFrame{
+            kaleidoscope1_amv,
+            kaleido_glow_amv(glow_vertices)
+        }
+    end
 end
 
 -- layer
@@ -2582,67 +2764,6 @@ local layer = Def.ActorFrame{
 }
 
 -- add sprites to layer
--------------------------------------------------------------
--- 1. LOOKUP TABLE (LUT) DE POSICIONES DEL CALEIDOSCOPIO
--- Precalculamos los 90 valores fuera del bucle (Flyweight)
--------------------------------------------------------------
-local KALEIDOSCOPE_TRANSFORMS = {}
-
-if kaleidoscope2_effect then
-    local factor = DDR_SCREEN_RATIO / SCREEN_RATIO
-    local sw7 = SCREEN_WIDTH / 7
-    local sh6 = SCREEN_HEIGHT / 6
-
-    -- Matriz de datos puros [i] = { x_mult, y_mult, rotz, zoomx, zoomy }
-    -- Nota: Si zoomx o zoomy es nil, se asume 1 por defecto.
-    local DATA = {
-        [0]  = {6, 4, 0},            [1]  = {6, 6, 180, -1},     [2]  = {6, 6, 240},
-        [3]  = {7.5, 5, 60, -1},     [4]  = {7.5, 5, 120, 1},    [5]  = {6, 4, 120, 1, -1},
-        [6]  = {6, 2, 0},            [7]  = {6, 4, 180, -1},     [8]  = {6, 4, 240},
-        [9]  = {7.5, 3, 60, -1},     [10] = {7.5, 3, 120, 1},    [11] = {6, 2, 120, 1, -1},
-        [12] = {6, 0, 0},            [13] = {6, 2, 180, -1},     [14] = {6, 2, 240},
-        [15] = {7.5, 1, 60, -1},     [16] = {7.5, 1, 120, 1},    [17] = {6, 0, 120, 1, -1},
-
-        [18] = {4.5, 5, 0},          [19] = {4.5, 1, 180, -1},   [20] = {4.5, 1, 240},
-        [21] = {6, 0, 60, -1},       [22] = {6, 6, 120, 1},      [23] = {4.5, 5, 120, 1, -1},
-        [24] = {4.5, 3, 0},          [25] = {4.5, 5, 180, -1},   [26] = {4.5, 5, 240},
-        [27] = {6, 4, 60, -1},       [28] = {6, 4, 120, 1},      [29] = {4.5, 3, 120, 1, -1},
-        [30] = {4.5, 1, 0},          [31] = {4.5, 3, 180, -1},   [32] = {4.5, 3, 240},
-        [33] = {6, 2, 60, -1},       [34] = {6, 2, 120, 1},      [35] = {4.5, 1, 120, 1, -1},
-
-        [36] = {3, 4, 0},            [37] = {3, 6, 180, -1},     [38] = {3, 6, 240},
-        [39] = {4.5, 5, 60, -1},     [40] = {4.5, 5, 120, 1},    [41] = {3, 4, 120, 1, -1},
-        [42] = {3, 2, 0},            [43] = {3, 4, 180, -1},     [44] = {3, 4, 240},
-        [45] = {4.5, 3, 60, -1},     [46] = {4.5, 3, 120, 1},    [47] = {3, 2, 120, 1, -1},
-        [48] = {3, 0, 0},            [49] = {3, 2, 180, -1},     [50] = {3, 2, 240},
-        [51] = {4.5, 1, 60, -1},     [52] = {4.5, 1, 120, 1},    [53] = {3, 0, 120, 1, -1},
-
-        [54] = {1.5, 5, 0},          [55] = {1.5, 1, 180, -1},   [56] = {1.5, 1, 240},
-        [57] = {3, 0, 60, -1},       [58] = {3, 6, 120, 1},      [59] = {1.5, 5, 120, 1, -1},
-        [60] = {1.5, 3, 0},          [61] = {1.5, 5, 180, -1},   [62] = {1.5, 5, 240},
-        [63] = {3, 4, 60, -1},       [64] = {3, 4, 120, 1},      [65] = {1.5, 3, 120, 1, -1},
-        [66] = {1.5, 1, 0},          [67] = {1.5, 3, 180, -1},   [68] = {1.5, 3, 240},
-        [69] = {3, 2, 60, -1},       [70] = {3, 2, 120, 1},      [71] = {1.5, 1, 120, 1, -1},
-
-        [72] = {0, 4, 0},            [73] = {0, 6, 180, -1},     [74] = {0, 6, 240},
-        [75] = {1.5, 5, 60, -1},     [76] = {1.5, 5, 120, 1},    [77] = {0, 4, 120, 1, -1},
-        [78] = {0, 2, 0},            [79] = {0, 4, 180, -1},     [80] = {0, 4, 240},
-        [81] = {1.5, 3, 60, -1},     [82] = {1.5, 3, 120, 1},    [83] = {0, 2, 120, 1, -1},
-        [84] = {0, 0, 0},            [85] = {0, 2, 180, -1},     [86] = {0, 2, 240},
-        [87] = {1.5, 1, 60, -1},     [88] = {1.5, 1, 120, 1},    [89] = {0, 0, 120, 1, -1}
-    }
-
-    -- Generamos las funciones de transformación dinámicamente al cargar el script
-    for idx, d in pairs(DATA) do
-        KALEIDOSCOPE_TRANSFORMS[idx] = function(actor)
-            actor:x(sw7 * d[1] * factor):y(sh6 * d[2])
-            if d[3] and d[3] ~= 0 then actor:rotationz(d[3]) end
-            if d[4] then actor:zoomx(d[4]) end
-            if d[5] then actor:zoomy(d[5]) end
-        end
-    end
-end
-
 -------------------------------------------------------------
 -- 2. UPDATE FUNCTION ESTÁTICA Y ÚNICA
 -- Cero asignación de funciones en memoria durante ejecución
@@ -3337,6 +3458,17 @@ for i = 0, num_sprites - 1 do
         inner_obj = load_sprite(i, tex)
     end
 
+    -- glow que coloranim debe teñir (kaleidoscope1 lo hace en su malla)
+    local anim_glow
+    if color_anim and not (kaleidoscope1_effect or kaleidoscope2_effect or tilespin_effect or scroll_bg_crop or black_bg) then
+        if bgdistort_effect then
+            anim_glow = first_texture.glow
+        else
+            anim_glow = tex.glow
+        end
+        inner_obj.Name = "Target"
+    end
+
     -- Inserción directa en la capa
     layer[#layer + 1] = Def.ActorFrame{
         Def.ActorFrame{
@@ -3344,8 +3476,8 @@ for i = 0, num_sprites - 1 do
 
             -- RGB channel animations
             OnCommand = function(self)
-                -- kaleidoscope1 aplica coloranim por figura en su malla
-                if color_anim and not kaleidoscope1_effect then
+                -- los caleidoscopios aplican coloranim por figura en su malla
+                if color_anim and not (kaleidoscope1_effect or kaleidoscope2_effect) then
                     -- get beat where BGAnimation start
                     local start_beat = GAMESTATE:GetSongPosition():GetSongBeat()
 
@@ -3355,7 +3487,18 @@ for i = 0, num_sprites - 1 do
                         beat = beat - start_beat
 
                         local r, g, b = coloranim_rgb(i, beat)
-                        if r and g and b then self:diffuse(r,g,b,1) end
+                        if r and g and b then
+                            self:diffuse(r,g,b,1)
+
+                            if anim_glow then
+                                self:GetChild("Target"):glow(
+                                    anim_glow[1] * r,
+                                    anim_glow[2] * g,
+                                    anim_glow[3] * b,
+                                    anim_glow[4]
+                                )
+                            end
+                        end
                     end)
                 end
             end
@@ -3391,11 +3534,6 @@ for i = 0, num_sprites - 1 do
                 if (is_odd_row and not is_odd_col) or (not is_odd_row and is_odd_col) then
                     self:zoomx(-1)
                 end
-
-            elseif kaleidoscope2_effect then
-                -- Búsqueda rápida O(1) en la tabla de transformaciones
-                local transform = KALEIDOSCOPE_TRANSFORMS[i]
-                if transform then transform(self) end
 
             elseif set_mesh or bg_crop_x then
                 local cols = mesh.cols
