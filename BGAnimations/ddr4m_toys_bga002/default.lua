@@ -31,7 +31,7 @@ local layer2 = {
         }
     },
     effect = "explodeinspin",
-    effectlength = 6,
+    effectlength = 5,
     blendmode = "Add"
 }
 
