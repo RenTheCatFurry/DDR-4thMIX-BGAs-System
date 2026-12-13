@@ -244,7 +244,7 @@ then
 elseif effect == "tilespin" then
     tilespin_effect = true
     align_center = true
-    num_sprites = 48
+    num_sprites = 1
 
 elseif effect == "bgmirror1" or effect == "bgmirror2" then
     bgmirror_effect = true
@@ -1859,61 +1859,6 @@ if scroll_bg_crop then
     }
 end
 
--- tilespin
-local tilespin_tex
-local tilespin_aft
-
-if tilespin_effect then
-    tilespin_aft = Def.ActorFrameTexture{
-        InitCommand = function(self)
-            tilespin_tex = self
-
-            self:SetWidth(SCREEN_WIDTH / 8)
-            self:SetHeight(SCREEN_HEIGHT / 6)
-            self:EnableAlphaBuffer(true)
-            self:Create()
-        end,
-
-        Def.ActorFrame{
-            load_sprite(0, first_texture),
-
-            OnCommand = function(self)
-                self:x(SCREEN_WIDTH / 16)
-                self:y(SCREEN_HEIGHT / 12)
-
-                if bg_mode then
-                    if not first_texture.size then
-                        if SCREEN_RATIO >= 1 then
-                            self:zoom(0.75 * (SCREEN_RATIO * (3 / 4)))
-                        else
-                            self:zoom(0.8 * (SCREEN_HEIGHT / SCREEN_WIDTH))
-                        end
-                    end
-                end
-
-                -- get beat where BGAnimation start
-                local start_beat = GAMESTATE:GetSongPosition():GetSongBeat()
-
-                -- spin
-                self:SetUpdateFunction(function(self)
-                    local song_position = GAMESTATE:GetSongPosition()
-                    local beat = song_position:GetSongBeat()
-                    beat = beat - start_beat
-
-                    if effect_step then
-                        self:rotationz(
-                            (math.floor(beat / effect_step) / effect_length * effect_step) % 4 * 360
-                        )
-                
-                    else
-                        self:rotationz((beat / effect_length) * 360 % 360)
-                    end
-                end)
-            end
-        }
-    }
-end
-
 -------------------------------------------------------------
 -- COLORANIM: color RGB de la figura / sprite numero "i"
 -- Devuelve nil cuando no hay color nuevo (se conserva el anterior)
@@ -2051,7 +1996,7 @@ local function coloranim_rgb(i, beat)
 end
 
 -------------------------------------------------------------
--- CAPA DE GLOW DE LOS CALEIDOSCOPIOS
+-- CAPA DE GLOW DE LAS MALLAS (caleidoscopios y tilespin)
 -- TextureMode_Glow: el RGB sale del color de cada vertice y de la
 -- textura solo se usa el alfa (las zonas transparentes no se pintan)
 -------------------------------------------------------------
@@ -2082,6 +2027,256 @@ local function kaleido_glow_amv(glow_vertices)
             self:SetVertices(glow_vertices)
         end
     }
+end
+
+-------------------------------------------------------------
+-- TILESPIN: 1 sola malla con las 48 casillas (sin ActorFrameTexture)
+-- Cada casilla es una ventana sobre la textura que gira: se recorta
+-- una vez por frame y se repite (en espejo) en las 48 casillas
+-------------------------------------------------------------
+local tilespin_amv
+
+if tilespin_effect then
+    local NUM_TILES, TILE_COLS = 48, 8
+    local VERTS_PER_TILE = 18               -- hasta 6 triangulos
+    local tile_w, tile_h = SCREEN_WIDTH / TILE_COLS, SCREEN_HEIGHT / 6
+
+    local tex_rgb = first_texture.rgb or {1, 1, 1}
+    local tex_glow = first_texture.glow
+    local glow_layer = color_anim and tex_glow and tex_glow[4] > 0
+
+    local vertices, glow_vertices, tiles = {}, {}, {}
+
+    for i = 0, NUM_TILES - 1 do
+        local col, row = i % TILE_COLS, math.floor(i / TILE_COLS)
+
+        tiles[i] = {
+            x = tile_w * (col + 0.5),
+            y = tile_h * (row + 0.5),
+            mirror = (col + row) % 2 == 1 and -1 or 1
+        }
+
+        for k = 1, VERTS_PER_TILE do
+            local vi = i * VERTS_PER_TILE + k
+
+            vertices[vi] = { {0, 0, 0}, {tex_rgb[1], tex_rgb[2], tex_rgb[3], alpha}, {0, 0} }
+
+            if glow_layer then
+                glow_vertices[vi] = {
+                    vertices[vi][1],
+                    {tex_glow[1], tex_glow[2], tex_glow[3], tex_glow[4]},
+                    vertices[vi][3]
+                }
+            end
+        end
+    end
+
+    -- Sprite oculto: no se dibuja, solo lleva la animacion de cuadros
+    local source_sprite = load_sprite(0, first_texture)
+    source_sprite.Name = "Sprite"
+
+    local source, frames, grid_cols, grid_rows
+    local pivot_x, pivot_y, spin_zoom
+
+    -- Recorta un poligono {x, y, u, v} contra el borde "axis * sign <= limit"
+    local function clip(poly, axis, sign, limit)
+        local out = {}
+        for n = 1, #poly do
+            local a, b = poly[n], poly[n % #poly + 1]
+            local da, db = limit - a[axis] * sign, limit - b[axis] * sign
+
+            if da >= 0 then out[#out + 1] = a end
+
+            if (da >= 0) ~= (db >= 0) then
+                local t = da / (da - db)
+                out[#out + 1] = {
+                    a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t,
+                    a[3] + (b[3] - a[3]) * t, a[4] + (b[4] - a[4]) * t
+                }
+            end
+        end
+        return out
+    end
+
+    local function update_mesh(beat)
+        local tex = source:GetTexture()
+        if not tex then return end
+
+        -- giro (igual que antes)
+        local angle
+        if effect_step then
+            angle = (math.floor(beat / effect_step) / effect_length * effect_step) % 4 * 360
+        else
+            angle = (beat / effect_length) * 360 % 360
+        end
+        local cos_r, sin_r = math.cos(math.rad(angle)), math.sin(math.rad(angle))
+
+        -- region de la textura que ocupa el cuadro actual
+        local u0, v0, du, dv = 0, 0, 1, 1
+        if not has_property("noframes", first_texture) then
+            local frame = frames[source:GetState() % #frames + 1]
+            du = tex:GetImageWidth() / tex:GetTextureWidth() / grid_cols
+            dv = tex:GetImageHeight() / tex:GetTextureHeight() / grid_rows
+            u0 = (frame % grid_cols) * du
+            v0 = math.floor(frame / grid_cols) * dv
+        end
+
+        -- las 4 esquinas de la imagen, giradas alrededor de su pivote
+        local w = source:GetZoomedWidth() * spin_zoom
+        local h = source:GetZoomedHeight() * spin_zoom
+
+        local function corner(cu, cv)
+            local x, y = (cu - pivot_x) * w, (cv - pivot_y) * h
+            return { x * cos_r - y * sin_r, x * sin_r + y * cos_r, u0 + cu * du, v0 + cv * dv }
+        end
+
+        local poly = { corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1) }
+        poly = clip(poly, 1,  1, tile_w / 2)
+        poly = clip(poly, 1, -1, tile_w / 2)
+        poly = clip(poly, 2,  1, tile_h / 2)
+        poly = clip(poly, 2, -1, tile_h / 2)
+
+        for i = 0, NUM_TILES - 1 do
+            local tile = tiles[i]
+            local first = i * VERTS_PER_TILE
+
+            local r, g, b
+            if color_anim then r, g, b = coloranim_rgb(i, beat) end
+
+            for k = 1, VERTS_PER_TILE do
+                -- abanico de triangulos; los que sobran quedan sin area
+                local tri = math.floor((k - 1) / 3) + 1
+                local c = (k - 1) % 3
+                local point
+                if tri + 2 <= #poly then
+                    point = poly[c == 0 and 1 or tri + c]
+                end
+
+                local vertex = vertices[first + k]
+                local pos, uv = vertex[1], vertex[3]
+                pos[1] = tile.x + (point and point[1] * tile.mirror or 0)
+                pos[2] = tile.y + (point and point[2] or 0)
+                uv[1] = point and point[3] or 0
+                uv[2] = point and point[4] or 0
+
+                -- rgb -> glow -> coloranim
+                if r and g and b then
+                    local col = vertex[2]
+                    col[1], col[2], col[3] = tex_rgb[1] * r, tex_rgb[2] * g, tex_rgb[3] * b
+
+                    if glow_layer then
+                        local glow_col = glow_vertices[first + k][2]
+                        glow_col[1] = tex_glow[1] * r
+                        glow_col[2] = tex_glow[2] * g
+                        glow_col[3] = tex_glow[3] * b
+                    end
+                end
+            end
+        end
+    end
+
+    -- Datos del sprite que no cambian entre frames
+    local function setup_source(tex)
+        -- orden de los cuadros (el mismo que usa load_sprite)
+        frames, grid_cols, grid_rows = { 0 }, 1, 1
+
+        if not load_song_bg and not colorama_fix then
+            local list = first_texture.frames
+
+            if not list then
+                list = {}
+                for j = 0, tex:GetNumFrames() - 1 do list[#list + 1] = j end
+            end
+
+            frames = {}
+            local reverse = has_property("framesreverse", first_texture)
+            for j = 1, #list do
+                frames[j] = list[reverse and (#list - j + 1) or j]
+            end
+
+            -- columnas x filas segun el nombre, ej: "toys 1x4.png"
+            for c, rw in string.gmatch(first_texture.img, " (%d+)x(%d+)") do
+                grid_cols, grid_rows = tonumber(c), tonumber(rw)
+            end
+        end
+
+        -- pivote (el mismo halign / valign que usa load_sprite)
+        pivot_x, pivot_y, spin_zoom = 0.5, 0.5, 1
+
+        if bg_mode then
+            if not first_texture.size then
+                pivot_x, pivot_y = 1 / 8, 1 / 6
+
+                if SCREEN_RATIO >= 1 then
+                    spin_zoom = 0.75 * (SCREEN_RATIO * (3 / 4))
+                else
+                    spin_zoom = 0.8 * (SCREEN_HEIGHT / SCREEN_WIDTH)
+                end
+            end
+        else
+            local ratio = source:GetZoomedWidth() / source:GetZoomedHeight()
+
+            if ratio <= 1 then
+                pivot_y = 0.5 * ratio
+            else
+                pivot_x = 0.5 / ratio
+            end
+        end
+    end
+
+    local mesh_amv = Def.ActorMultiVertex{
+        Name = "Base",
+
+        InitCommand = function(self)
+            self:SetDrawState{Mode = "DrawMode_Triangles"}
+        end,
+
+        OnCommand = function(self)
+            source = self:GetParent():GetChild("Source"):GetChild("Sprite")
+
+            local tex = source:GetTexture()
+            if not tex then return end
+
+            self:SetTexture(tex)
+            if load_song_bg then
+                self:SetTextureFiltering(true)
+            else
+                self:SetTextureFiltering(set_texture_filtering or false)
+            end
+
+            if tex_glow and not glow_layer then
+                self:glow(tex_glow[1], tex_glow[2], tex_glow[3], tex_glow[4])
+            end
+            self:blend(blend_mode)
+
+            setup_source(tex)
+            update_mesh(0)
+            self:SetVertices(vertices)
+        end,
+
+        BeatMessageCommand = function(self, params)
+            if not frames then return end
+            update_mesh(params.beat)
+            self:SetVertices(vertices)
+        end
+    }
+
+    tilespin_amv = Def.ActorFrame{
+        Def.ActorFrame{
+            Name = "Source",
+            source_sprite,
+
+            OnCommand = function(self)
+                self:visible(false)
+            end
+        },
+
+        mesh_amv
+    }
+
+    if glow_layer then
+        tilespin_amv[#tilespin_amv + 1] = kaleido_glow_amv(glow_vertices)
+    end
 end
 
 -- kaleidoscope 2
@@ -2182,7 +2377,7 @@ if kaleidoscope2_effect then
 
     -- Orden de color: rgb -> glow -> coloranim
     -- Con coloranim el glow va en una segunda malla en modo glow para
-    -- poder teñirlo figura por figura
+    -- poder tenirlo figura por figura
     local kaleido_glow = first_texture.glow
     local glow_layer = color_anim and kaleido_glow and kaleido_glow[4] > 0
     local glow_vertices = {}
@@ -2645,7 +2840,6 @@ local layer = Def.ActorFrame{
     song_bg_aft,
     colorama_fix_aft,
     scroll_bg_crop_aft,
-    tilespin_aft,
     
     OnCommand = function(self)
         self:fov(field_of_view)
@@ -3409,12 +3603,7 @@ for i = 0, num_sprites - 1 do
     -- Fabrica de objetos ligada al tipo de efecto
     local inner_obj
     if tilespin_effect then
-        inner_obj = Def.Sprite{
-            OnCommand = function(self)
-                self:SetTexture(tilespin_tex:GetTexture())
-                self:blend(blend_mode)
-            end
-        }
+        inner_obj = tilespin_amv
     elseif scroll_bg_crop then
         inner_obj = Def.Sprite{
             OnCommand = function(self)
@@ -3458,7 +3647,7 @@ for i = 0, num_sprites - 1 do
         inner_obj = load_sprite(i, tex)
     end
 
-    -- glow que coloranim debe teñir (kaleidoscope1 lo hace en su malla)
+    -- glow que coloranim debe tenir (kaleidoscope1 lo hace en su malla)
     local anim_glow
     if color_anim and not (kaleidoscope1_effect or kaleidoscope2_effect or tilespin_effect or scroll_bg_crop or black_bg) then
         if bgdistort_effect then
@@ -3476,8 +3665,8 @@ for i = 0, num_sprites - 1 do
 
             -- RGB channel animations
             OnCommand = function(self)
-                -- los caleidoscopios aplican coloranim por figura en su malla
-                if color_anim and not (kaleidoscope1_effect or kaleidoscope2_effect) then
+                -- los caleidoscopios y tilespin aplican coloranim en su malla
+                if color_anim and not (kaleidoscope1_effect or kaleidoscope2_effect or tilespin_effect) then
                     -- get beat where BGAnimation start
                     local start_beat = GAMESTATE:GetSongPosition():GetSongBeat()
 
@@ -3526,14 +3715,7 @@ for i = 0, num_sprites - 1 do
 
             -- initial position by effect
             if tilespin_effect then
-                self:x((SCREEN_WIDTH / 16) + (SCREEN_WIDTH / 8) * (i % 8))
-                self:y((SCREEN_HEIGHT / 12) + (SCREEN_HEIGHT / 6) * math.floor(i / 8))
-
-                local is_odd_row = math.floor(i / 8) % 2 == 1
-                local is_odd_col = i % 2 == 1
-                if (is_odd_row and not is_odd_col) or (not is_odd_row and is_odd_col) then
-                    self:zoomx(-1)
-                end
+                self:x(0):y(0)          -- la malla ya trae sus posiciones
 
             elseif set_mesh or bg_crop_x then
                 local cols = mesh.cols
