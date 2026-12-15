@@ -5,7 +5,7 @@ local layer1 = {
         }
     },
     effect = "kaleidoscope2",
-    alpha = 2/3
+    alpha = 0.5
 }
 
 local layer2 = {
