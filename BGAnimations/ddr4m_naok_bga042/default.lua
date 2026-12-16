@@ -1,7 +1,7 @@
 local layer1 = {
     textures = {
         {
-            img = "naok/jba_naok f03 c07 4x2.png",
+            img = "naok/jba_naok f00 c11 8x8.png",
             properties = {"colorama"}
         }
     },
@@ -9,9 +9,15 @@ local layer1 = {
 }
 
 local layer2 = {
-    textures = {{}},
-    effect = "bgdistort7",
-    blendmode = "InvertDest"
+    textures = {
+        {
+            img = "naok/b99_naok 4x3 (stretch).png",
+            size = {80,80},
+            frames = {0,1,2,3,4,5},
+            delay = 1/20
+        }
+    },
+    effect = "vortexout"
 }
 
 return Def.ActorFrame{
