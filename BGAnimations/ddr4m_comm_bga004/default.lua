@@ -13,7 +13,7 @@ local layer2 = {
         }
     },
     scroll = {5,0.75},
-    alpha = 0.5,
+    alpha = 2/3,
     blendmode = "Add"
 }
 
