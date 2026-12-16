@@ -3329,7 +3329,7 @@ local function shared_sprite_update(self)
         if effect == "spiral2in" or effect == "spiral2out" then
             speed = (beat / effect_length) * 1000 / 6
         elseif effect == "vortexin" or effect == "vortexout" then
-            speed = (beat / effect_length) * 1000 / 5
+            speed = (beat / effect_length) * 1000 / 7.5
         end
 
         local anim_z
@@ -3391,7 +3391,21 @@ local function shared_sprite_update(self)
 
         -- vortex
         else
-            SCREENMAN:SystemMessage("Effect \""..effect.."\" under construction")
+            -- vortexout turns the other way (the animation plays in reverse)
+            local direction = 1
+            if effect == "vortexout" then direction = -1 end
+
+            -- radius repeats in levels, angle changes by a fixed step per sprite
+            local level = (0 - i) % 5
+            local radius = SCREEN_CENTER_X * (0.96 + (self:GetZ() / 6000)) * (1 + 0.21 * level)
+            local angle = 0 - i * 146.25 + direction * 157.5 * beat
+
+            self:x(SCREEN_CENTER_X + radius * math.sin(math.rad(angle)))
+            self:y(SCREEN_CENTER_Y + 0 + radius * math.cos(math.rad(angle)))
+            self:zoom(1.1)
+
+            -- sprites keep pointing along the radius while the spiral turns
+            self:rotationz(((i * -11.25) - angle + (-15)) % 360)
         end
 
     -- explode effects
@@ -3548,10 +3562,6 @@ local function shared_sprite_update(self)
             self:x(beat * SCREEN_WIDTH / 2)
             self:y(beat * SCREEN_HEIGHT / 2)
         end
-
-    elseif kaleidoscope2_effect then
-        --SCREENMAN:SystemMessage("Effect \""..effect.."\" under construction")
-
     else
         if effect ~= "" then
             if
