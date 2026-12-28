@@ -151,6 +151,7 @@ local spin_length = p.spinlength
 local effect_half = has_property("effecthalf")
 local effect_pingpong = has_property("effectpingpong")
 local kaleidoscope1_reverse = false
+local double_spin = has_property("doublespin")
 
 -- activate effects
 local wagpulse_effect = false
@@ -3458,7 +3459,10 @@ local function shared_sprite_update(self)
         -- rotation calc
         local rotation = 0
         if effect == "explodeinspin" or effect == "explodeoutspin" then
-            rotation = (-i * (360 / 14)) - (beat * 360 * 4)
+            local speed = 1
+            if double_spin then speed = 2 end
+
+            rotation = (-i * (360 / 14)) - ((beat * speed) * 360 * 4)
         end
 
         -- animations
