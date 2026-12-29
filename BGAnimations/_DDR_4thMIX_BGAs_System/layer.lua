@@ -3454,15 +3454,15 @@ local function shared_sprite_update(self)
         end
 
         -- movement calc
-        local mov_x = beat * calc_margin(i, "x", mesh, sprite_size) * (SCREEN_WIDTH / sprite_size.w) * (2 - (2 / mesh.cols))
-        local mov_y = beat * calc_margin(i, "y", mesh, sprite_size) * (SCREEN_HEIGHT / sprite_size.h) * (2 - (2 / mesh.rows))
+        local mov_x = beat * calc_margin(i, "x", mesh, sprite_size) * (SCREEN_WIDTH / sprite_size.w) * (1.6 - (2 / mesh.cols))
+        local mov_y = beat * calc_margin(i, "y", mesh, sprite_size) * (SCREEN_HEIGHT / sprite_size.h) * (1.6 - (2 / mesh.rows))
 
         if mesh.cols % 2 == 1 then
-            mov_x = beat * calc_margin(i, "x", mesh, sprite_size) * (SCREEN_WIDTH / sprite_size.w) * 2
+            mov_x = beat * calc_margin(i, "x", mesh, sprite_size) * (SCREEN_WIDTH / sprite_size.w) * 1.6
         end
 
         if mesh.rows % 2 == 1 then
-            mov_y = beat * calc_margin(i, "y", mesh, sprite_size) * (SCREEN_HEIGHT / sprite_size.h) * 2
+            mov_y = beat * calc_margin(i, "y", mesh, sprite_size) * (SCREEN_HEIGHT / sprite_size.h) * 1.6
         end
 
         -- rotation calc
