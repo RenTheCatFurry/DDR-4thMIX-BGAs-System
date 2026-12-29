@@ -314,7 +314,11 @@ if particles_effect or spiral_effect then
             field_of_view = 170
         else
             field_of_view = 166
-        end
+        end 
+    end
+
+    if effect == "particlesbouncein" or effect == "particlesbounceout" then
+        field_of_view = 150
     end
 end
 
@@ -3120,7 +3124,13 @@ local function shared_sprite_update(self)
         effect == "particlesbounceout" or
         effect == "particleslaserout"
         then
-            self:zoom(1.5)
+            -- zoom
+            if effect == "particlesbouncein" or effect == "particlesbounceout" then
+                self:zoom(1.75)
+            else
+                self:zoom(1.5)
+            end
+            
             local separator = 1000 / num_sprites
             local length = beat * ( (1000 / 3) / (effect_length / 4) )
 
