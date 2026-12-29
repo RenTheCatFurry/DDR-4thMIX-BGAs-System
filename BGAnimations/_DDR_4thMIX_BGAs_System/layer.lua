@@ -316,10 +316,6 @@ if particles_effect or spiral_effect then
             field_of_view = 166
         end 
     end
-
-    if effect == "particlesbouncein" or effect == "particlesbounceout" then
-        field_of_view = 150
-    end
 end
 
 -- activate scroll
@@ -3126,7 +3122,7 @@ local function shared_sprite_update(self)
         then
             -- zoom
             if effect == "particlesbouncein" or effect == "particlesbounceout" then
-                self:zoom(1.75)
+                self:zoom(1.7)
             else
                 self:zoom(1.5)
             end
